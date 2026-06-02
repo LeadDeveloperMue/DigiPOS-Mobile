@@ -1,8 +1,7 @@
-package com.example.data
+package com.digitaltechdynamics.digiposmobile.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import java.security.MessageDigest
 
 enum class UserRole {
     MANAGER,
@@ -11,19 +10,13 @@ enum class UserRole {
 
 @Entity(tableName = "users")
 data class User(
-    @PrimaryKey(autoGenerate = true) val id: Int = 0,
-    val username: String,
-    val passwordHash: String, // SHA-256 hashed PIN
-    val role: UserRole
-) {
-    companion object {
-        fun hashPassword(pin: String): String {
-            val md = MessageDigest.getInstance("SHA-256")
-            val digest = md.digest(pin.toByteArray())
-            return digest.fold("") { str, it -> str + "%02x".format(it) }
-        }
-    }
-}
+    @PrimaryKey val employeeCode: String, // e.g. MGR001, CSH001, CSH002
+    val fullName: String,
+    val role: UserRole,
+    val pinHash: String,
+    val failedAttempts: Int = 0,
+    val lockedUntil: Long? = null // epoch millisecond when lock lifts
+)
 
 @Entity(tableName = "products")
 data class Product(
@@ -45,7 +38,8 @@ data class SalesTransaction(
     val discount: Double,
     val total: Double,
     val paymentMethod: String, // "CASH", "ECOCASH"
-    val cashierName: String
+    val cashierName: String,
+    val cashierCode: String = "" // Under core DTD requirements
 )
 
 @Entity(tableName = "transaction_items")
@@ -63,7 +57,8 @@ data class TransactionItem(
 data class AuditLog(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val timestamp: Long = System.currentTimeMillis(),
-    val actionName: String, // "LOGIN", "LOGOUT", "STOCK_ADJUST", "STOCK_ADD", "TRANSACTION", "PRODUCT_DEL"
-    val details: String,
-    val userOperator: String
+    val actionName: String, // "LOGIN", "LOGOUT", "FAILED_LOGIN", "LOCKOUT", "MANAGER_OVERRIDE", "SALE", "DISCOUNT", "INVENTORY_CHANGE"
+    val userEmployeeCode: String,
+    val userFullName: String,
+    val details: String
 )

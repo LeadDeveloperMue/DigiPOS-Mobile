@@ -1,4 +1,4 @@
-package com.example
+package com.digitaltechdynamics.digiposmobile
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -6,7 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.MyApplicationTheme
+import com.digitaltechdynamics.digiposmobile.ui.theme.MyApplicationTheme
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -31,7 +31,7 @@ class GreetingScreenshotTest {
           Column(modifier = Modifier.padding(32.dp)) {
             Text(text = "DigiPOS Mobile", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
             Spacer(modifier = Modifier.height(8.dp))
-            Text(text = "Offline POS Terminal System Ready", style = MaterialTheme.typography.bodyMedium)
+            Text(text = "Offline PIN-based Retail POS Terminal System Ready", style = MaterialTheme.typography.bodyMedium)
           }
         }
       }

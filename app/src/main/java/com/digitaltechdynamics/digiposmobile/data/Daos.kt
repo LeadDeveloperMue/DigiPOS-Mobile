@@ -1,15 +1,15 @@
-package com.example.data
+package com.digitaltechdynamics.digiposmobile.data
 
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface UserDao {
-    @Query("SELECT * FROM users ORDER BY username ASC")
+    @Query("SELECT * FROM users ORDER BY fullName ASC")
     fun getAllUsers(): Flow<List<User>>
 
-    @Query("SELECT * FROM users WHERE username = :username LIMIT 1")
-    suspend fun getUserByUsername(username: String): User?
+    @Query("SELECT * FROM users WHERE employeeCode = :code LIMIT 1")
+    suspend fun getUserByEmployeeCode(code: String): User?
 
     @Query("SELECT COUNT(*) FROM users")
     suspend fun getUserCount(): Int
@@ -19,6 +19,9 @@ interface UserDao {
 
     @Delete
     suspend fun deleteUser(user: User)
+
+    @Query("UPDATE users SET failedAttempts = :attempts, lockedUntil = :lockedUntil WHERE employeeCode = :code")
+    suspend fun updateLockStatus(code: String, attempts: Int, lockedUntil: Long?)
 }
 
 @Dao

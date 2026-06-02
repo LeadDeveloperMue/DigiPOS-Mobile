@@ -1,4 +1,4 @@
-package com.example
+package com.digitaltechdynamics.digiposmobile
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider

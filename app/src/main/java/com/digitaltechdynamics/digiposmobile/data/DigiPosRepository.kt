@@ -1,4 +1,4 @@
-package com.example.data
+package com.digitaltechdynamics.digiposmobile.data
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
@@ -12,18 +12,22 @@ class DigiPosRepository(private val database: AppDatabase) {
     // --- Users ---
     val allUsers: Flow<List<User>> = userDao.getAllUsers()
 
-    suspend fun getUserByUsername(username: String): User? {
-        return userDao.getUserByUsername(username)
+    suspend fun getUserByEmployeeCode(code: String): User? {
+        return userDao.getUserByEmployeeCode(code)
     }
 
-    suspend fun insertUser(user: User, operator: String) {
+    suspend fun insertUser(user: User, operatorCode: String, operatorName: String) {
         userDao.insertUser(user)
-        insertAuditLog("USER_ADD", "Created user: ${user.username} with role: ${user.role}", operator)
+        insertAuditLog("USER_ADD", operatorCode, operatorName, "Created user profile: ${user.fullName} (${user.employeeCode}) with role: ${user.role}")
     }
 
-    suspend fun deleteUser(user: User, operator: String) {
+    suspend fun deleteUser(user: User, operatorCode: String, operatorName: String) {
         userDao.deleteUser(user)
-        insertAuditLog("USER_DEL", "Deleted user: ${user.username}", operator)
+        insertAuditLog("USER_DEL", operatorCode, operatorName, "Deleted user profile: ${user.fullName} (${user.employeeCode})")
+    }
+
+    suspend fun updateLockStatus(code: String, attempts: Int, lockedUntil: Long?) {
+        userDao.updateLockStatus(code, attempts, lockedUntil)
     }
 
     // --- Products ---
@@ -38,27 +42,27 @@ class DigiPosRepository(private val database: AppDatabase) {
         return productDao.getProductByBarcode(barcode)
     }
 
-    suspend fun saveProduct(product: Product, operator: String) {
+    suspend fun saveProduct(product: Product, operatorCode: String, operatorName: String) {
         val existing = productDao.getProductByBarcode(product.barcode)
         productDao.insertProduct(product)
         if (existing == null) {
-            insertAuditLog("PRODUCT_ADD", "Added product: ${product.name} (Barcode: ${product.barcode})", operator)
+            insertAuditLog("PRODUCT_ADD", operatorCode, operatorName, "Added product: ${product.name} (Barcode: ${product.barcode})")
         } else {
-            insertAuditLog("PRODUCT_EDIT", "Updated product: ${product.name}, stock now: ${product.stockQuantity}", operator)
+            insertAuditLog("PRODUCT_EDIT", operatorCode, operatorName, "Updated product: ${product.name}, stock now: ${product.stockQuantity}")
         }
     }
 
-    suspend fun deleteProduct(product: Product, operator: String) {
+    suspend fun deleteProduct(product: Product, operatorCode: String, operatorName: String) {
         productDao.deleteProduct(product)
-        insertAuditLog("PRODUCT_DEL", "Deleted product: ${product.name} (Barcode: ${product.barcode})", operator)
+        insertAuditLog("PRODUCT_DEL", operatorCode, operatorName, "Deleted product: ${product.name} (Barcode: ${product.barcode})")
     }
 
-    suspend fun adjustStock(barcode: String, adjustment: Int, operator: String) {
+    suspend fun adjustStock(barcode: String, adjustment: Int, operatorCode: String, operatorName: String) {
         val prod = productDao.getProductByBarcode(barcode)
         if (prod != null) {
             val newQty = (prod.stockQuantity + adjustment).coerceAtLeast(0)
             productDao.updateStockQuantity(barcode, newQty)
-            insertAuditLog("STOCK_ADJUST", "Adjusted stock for ${prod.name} by $adjustment (Before: ${prod.stockQuantity}, After: $newQty)", operator)
+            insertAuditLog("STOCK_ADJUST", operatorCode, operatorName, "Adjusted stock for ${prod.name} by $adjustment (Before: ${prod.stockQuantity}, After: $newQty)")
         }
     }
 
@@ -77,14 +81,11 @@ class DigiPosRepository(private val database: AppDatabase) {
         return transactionDao.getAllTransactionItemsDirect()
     }
 
-    /**
-     * Executes a purchase transaction offline.
-     * Decrements product stock quantities, writes AuditLogs, and saves SalesTransaction with line items safely.
-     */
     suspend fun completeTransaction(
         transaction: SalesTransaction,
         items: List<TransactionItem>,
-        operator: String
+        operatorCode: String,
+        operatorName: String
     ): Boolean {
         return try {
             database.withTransaction {
@@ -104,8 +105,9 @@ class DigiPosRepository(private val database: AppDatabase) {
                         if (newStock <= prod.lowStockThreshold) {
                             insertAuditLog(
                                 "LOW_STOCK_ALERT",
-                                "Product ${prod.name} has dropped below threshold! Current Stock: $newStock",
-                                "SYSTEM"
+                                "SYSTEM",
+                                "SYSTEM",
+                                "Product ${prod.name} has dropped below threshold! Current Stock: $newStock"
                             )
                         }
                     }
@@ -114,8 +116,9 @@ class DigiPosRepository(private val database: AppDatabase) {
                 // Create transaction audit log
                 insertAuditLog(
                     "TRANSACTION_COMPLETE",
-                    "Completed Sale ${transaction.id}: Total USD ${transaction.total} via ${transaction.paymentMethod}",
-                    operator
+                    operatorCode,
+                    operatorName,
+                    "Completed Sale ${transaction.id}: Total USD ${transaction.total} via ${transaction.paymentMethod}"
                 )
             }
             true
@@ -128,12 +131,13 @@ class DigiPosRepository(private val database: AppDatabase) {
     // --- Audit Logs ---
     val allAuditLogs: Flow<List<AuditLog>> = auditLogDao.getAllLogs()
 
-    suspend fun insertAuditLog(action: String, details: String, operator: String) {
+    suspend fun insertAuditLog(action: String, operatorCode: String, operatorName: String, details: String) {
         auditLogDao.insertLog(
             AuditLog(
                 actionName = action,
-                details = details,
-                userOperator = operator
+                userEmployeeCode = operatorCode,
+                userFullName = operatorName,
+                details = details
             )
         )
     }

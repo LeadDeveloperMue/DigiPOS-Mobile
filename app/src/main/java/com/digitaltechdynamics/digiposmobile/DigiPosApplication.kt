@@ -1,8 +1,8 @@
-package com.example
+package com.digitaltechdynamics.digiposmobile
 
 import android.app.Application
-import com.example.data.AppDatabase
-import com.example.data.DigiPosRepository
+import com.digitaltechdynamics.digiposmobile.data.AppDatabase
+import com.digitaltechdynamics.digiposmobile.data.DigiPosRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 

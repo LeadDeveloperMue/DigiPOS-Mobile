@@ -1,21 +1,20 @@
-package com.example
+package com.digitaltechdynamics.digiposmobile
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import com.example.ui.DigiPosMainApp
-import com.example.ui.DigiPosViewModel
-import com.example.ui.DigiPosViewModelFactory
-import com.example.ui.theme.MyApplicationTheme
+import com.digitaltechdynamics.digiposmobile.ui.DigiPosMainApp
+import com.digitaltechdynamics.digiposmobile.ui.DigiPosViewModel
+import com.digitaltechdynamics.digiposmobile.ui.DigiPosViewModelFactory
+import com.digitaltechdynamics.digiposmobile.ui.theme.MyApplicationTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
-    // Instantiate DigiPosViewModel with factory pointing to our Application repository
     private val viewModel: DigiPosViewModel by viewModels {
         val app = application as DigiPosApplication
         DigiPosViewModelFactory(app.repository)
@@ -24,7 +23,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
-        // Edge-To-Edge enabled by default to satisfy accessibility insets
         enableEdgeToEdge()
         
         setContent {
