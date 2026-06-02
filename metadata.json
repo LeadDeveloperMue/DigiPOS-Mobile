@@ -1,0 +1,6 @@
+{
+  "name": "DigiPOS Mobile",
+  "description": "Offline-first Point of Sale and Inventory Management application for small retail shops in Zimbabwe, optimized for Android tablets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
