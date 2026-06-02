@@ -15,7 +15,8 @@ enum class ActiveScreen {
     INVENTORY,
     REPORTS,
     USER_MGMT,
-    AUDIT_LOGS
+    AUDIT_LOGS,
+    SETTINGS
 }
 
 data class CartItem(
@@ -55,6 +56,34 @@ class DigiPosViewModel(private val repository: DigiPosRepository) : ViewModel() 
 
     private val _lastActivityTime = MutableStateFlow(System.currentTimeMillis())
     val lastActivityTime: StateFlow<Long> = _lastActivityTime.asStateFlow()
+
+    // --- System Settings & Configurations ---
+    private val _exchangeRate = MutableStateFlow(13.56) // 1 USD = 13.56 ZWG (standard interbank rate)
+    val exchangeRate: StateFlow<Double> = _exchangeRate.asStateFlow()
+
+    private val _inactivityTimeoutManager = MutableStateFlow(15 * 60 * 1000L) // in ms
+    val inactivityTimeoutManager: StateFlow<Long> = _inactivityTimeoutManager.asStateFlow()
+
+    private val _inactivityTimeoutCashier = MutableStateFlow(5 * 60 * 1000L) // in ms
+    val inactivityTimeoutCashier: StateFlow<Long> = _inactivityTimeoutCashier.asStateFlow()
+
+    private val _globalLowStockThreshold = MutableStateFlow(5)
+    val globalLowStockThreshold: StateFlow<Int> = _globalLowStockThreshold.asStateFlow()
+
+    private val _biometricOverrideEnabled = MutableStateFlow(true)
+    val biometricOverrideEnabled: StateFlow<Boolean> = _biometricOverrideEnabled.asStateFlow()
+
+    private val _defaultPaymentPreference = MutableStateFlow("CASH") // "CASH", "ECOCASH"
+    val defaultPaymentPreference: StateFlow<String> = _defaultPaymentPreference.asStateFlow()
+
+    private val _paperlessReceipts = MutableStateFlow(false)
+    val paperlessReceipts: StateFlow<Boolean> = _paperlessReceipts.asStateFlow()
+
+    private val _dualCurrencyDisplay = MutableStateFlow(true) // Show ZWG secondary price under USD
+    val dualCurrencyDisplay: StateFlow<Boolean> = _dualCurrencyDisplay.asStateFlow()
+
+    private val _cashierThemeAccent = MutableStateFlow("Default") // "Default", "Dark Mode", "Emerald Green", "Warm Gold"
+    val cashierThemeAccent: StateFlow<String> = _cashierThemeAccent.asStateFlow()
 
     // --- Manager Approval Flow States ---
     private val _pendingApprovalRequest = MutableStateFlow<ManagerApprovalRequest?>(null)
@@ -152,9 +181,9 @@ class DigiPosViewModel(private val repository: DigiPosRepository) : ViewModel() 
 
         val diff = System.currentTimeMillis() - _lastActivityTime.value
         val threshold = if (currentUserVal.role == UserRole.MANAGER) {
-            15 * 60 * 1000L // 15 minutes
+            _inactivityTimeoutManager.value
         } else {
-            5 * 60 * 1000L // 5 minutes
+            _inactivityTimeoutCashier.value
         }
 
         if (diff >= threshold) {
@@ -570,7 +599,7 @@ class DigiPosViewModel(private val repository: DigiPosRepository) : ViewModel() 
         notifyUserInteraction()
         if (_cart.value.isNotEmpty()) {
             _cashReceived.value = ""
-            _paymentMethod.value = "CASH"
+            _paymentMethod.value = _defaultPaymentPreference.value
             _showCheckoutDialog.value = true
         }
     }
@@ -715,6 +744,88 @@ class DigiPosViewModel(private val repository: DigiPosRepository) : ViewModel() 
         builder.append("Thank you for your business!\n")
         builder.append("Powered by DigiPOS Zimbabwe\n")
         return builder.toString()
+    }
+
+    // --- Recommended Settings Action Methods ---
+    fun updateExchangeRate(rate: Double) {
+        viewModelScope.launch {
+            _exchangeRate.value = rate
+            val user = _currentUser.value
+            repository.insertAuditLog(
+                action = "SETTINGS_UPDATE",
+                operatorCode = user?.employeeCode ?: "SYSTEM",
+                operatorName = user?.fullName ?: "SYSTEM INITIALIZER",
+                details = "Exchange rate updated to 1 USD = $rate ZWG."
+            )
+        }
+    }
+
+    fun updateInactivityTimeoutManager(minutes: Int) {
+        _inactivityTimeoutManager.value = minutes * 60 * 1000L
+        viewModelScope.launch {
+            val user = _currentUser.value
+            repository.insertAuditLog(
+                action = "SETTINGS_UPDATE",
+                operatorCode = user?.employeeCode ?: "SYSTEM",
+                operatorName = user?.fullName ?: "SYSTEM INITIALIZER",
+                details = "Manager inactivity auto-lock threshold updated to $minutes minutes."
+            )
+        }
+    }
+
+    fun updateInactivityTimeoutCashier(minutes: Int) {
+        _inactivityTimeoutCashier.value = minutes * 60 * 1000L
+        viewModelScope.launch {
+            val user = _currentUser.value
+            repository.insertAuditLog(
+                action = "SETTINGS_UPDATE",
+                operatorCode = user?.employeeCode ?: "SYSTEM",
+                operatorName = user?.fullName ?: "SYSTEM INITIALIZER",
+                details = "Cashier inactivity auto-lock threshold updated to $minutes minutes."
+            )
+        }
+    }
+
+    fun updateGlobalLowStockThreshold(threshold: Int) {
+        _globalLowStockThreshold.value = threshold
+        viewModelScope.launch {
+            val user = _currentUser.value
+            repository.insertAuditLog(
+                action = "SETTINGS_UPDATE",
+                operatorCode = user?.employeeCode ?: "SYSTEM",
+                operatorName = user?.fullName ?: "SYSTEM INITIALIZER",
+                details = "Global low-stock alert threshold updated to $threshold items."
+            )
+        }
+    }
+
+    fun updateBiometricOverrideEnabled(enabled: Boolean) {
+        _biometricOverrideEnabled.value = enabled
+        viewModelScope.launch {
+            val user = _currentUser.value
+            repository.insertAuditLog(
+                action = "SETTINGS_UPDATE",
+                operatorCode = user?.employeeCode ?: "SYSTEM",
+                operatorName = user?.fullName ?: "SYSTEM INITIALIZER",
+                details = "Biometric override system status updated to (Enabled = $enabled)."
+            )
+        }
+    }
+
+    fun updateDefaultPaymentPreference(pref: String) {
+        _defaultPaymentPreference.value = pref
+    }
+
+    fun updatePaperlessReceipts(enabled: Boolean) {
+        _paperlessReceipts.value = enabled
+    }
+
+    fun updateDualCurrencyDisplay(enabled: Boolean) {
+        _dualCurrencyDisplay.value = enabled
+    }
+
+    fun updateCashierThemeAccent(theme: String) {
+        _cashierThemeAccent.value = theme
     }
 }
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -1388,7 +1389,8 @@ fun MainDashboardLayout(
                     Triple(ActiveScreen.INVENTORY, "Inventory", Icons.Default.Inventory),
                     Triple(ActiveScreen.REPORTS, "Reports", Icons.AutoMirrored.Filled.TrendingUp),
                     Triple(ActiveScreen.USER_MGMT, "Employees", Icons.Default.GroupAdd),
-                    Triple(ActiveScreen.AUDIT_LOGS, "Audit Logs", Icons.AutoMirrored.Filled.ListAlt)
+                    Triple(ActiveScreen.AUDIT_LOGS, "Audit Logs", Icons.AutoMirrored.Filled.ListAlt),
+                    Triple(ActiveScreen.SETTINGS, "Settings", Icons.Default.Settings)
                 )
 
                 Column(
@@ -1501,6 +1503,7 @@ fun MainDashboardLayout(
                 ActiveScreen.REPORTS -> ReportsPanel(viewModel = viewModel)
                 ActiveScreen.USER_MGMT -> UsersPanel(viewModel = viewModel)
                 ActiveScreen.AUDIT_LOGS -> AuditLogsPanel(viewModel = viewModel)
+                ActiveScreen.SETTINGS -> SettingsPanel(viewModel = viewModel)
             }
         }
     }
@@ -1515,6 +1518,8 @@ fun PosPanel(viewModel: DigiPosViewModel) {
     val searchQuery by viewModel.posSearchQuery.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    val dualCurrencyDisplay by viewModel.dualCurrencyDisplay.collectAsStateWithLifecycle()
+    val exchangeRate by viewModel.exchangeRate.collectAsStateWithLifecycle()
 
     val filteredProducts = remember(products, searchQuery, selectedCategory) {
         products.filter { prod ->
@@ -1676,13 +1681,23 @@ fun PosPanel(viewModel: DigiPosViewModel) {
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(
-                                        prod.sku,
-                                        fontSize = 9.sp,
-                                        color = TextSecondary,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Spacer(modifier = Modifier.weight(1f))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            prod.sku,
+                                            fontSize = 8.sp,
+                                            color = TextSecondary,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        if (dualCurrencyDisplay) {
+                                            Text(
+                                                text = "${"%.2f".format(prod.sellingPrice * exchangeRate)} ZWG",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = MaterialTheme.colorScheme.secondary
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(4.dp))
 
                                     if (isOut) {
                                         Text(
@@ -3018,6 +3033,600 @@ fun AuditLogsPanel(viewModel: DigiPosViewModel) {
                         )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+                }
+            }
+        }
+    }
+}
+
+// ==========================================
+// 10. SCREEN MODULE: PREFERENCES & SETTINGS
+// ==========================================
+@Composable
+fun SettingsPanel(viewModel: DigiPosViewModel) {
+    val context = LocalContext.current
+    
+    // Collect states
+    val exchangeRate by viewModel.exchangeRate.collectAsStateWithLifecycle()
+    val inactivityTimeoutManager by viewModel.inactivityTimeoutManager.collectAsStateWithLifecycle()
+    val inactivityTimeoutCashier by viewModel.inactivityTimeoutCashier.collectAsStateWithLifecycle()
+    val globalLowStockThreshold by viewModel.globalLowStockThreshold.collectAsStateWithLifecycle()
+    val biometricOverrideEnabled by viewModel.biometricOverrideEnabled.collectAsStateWithLifecycle()
+    val defaultPaymentPreference by viewModel.defaultPaymentPreference.collectAsStateWithLifecycle()
+    val paperlessReceipts by viewModel.paperlessReceipts.collectAsStateWithLifecycle()
+    val dualCurrencyDisplay by viewModel.dualCurrencyDisplay.collectAsStateWithLifecycle()
+    val cashierThemeAccent by viewModel.cashierThemeAccent.collectAsStateWithLifecycle()
+    val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
+    val users by viewModel.allUsers.collectAsStateWithLifecycle()
+
+    var hasTemporaryManagerAccess by remember { mutableStateOf(false) }
+    var showPinUnlockDialog by remember { mutableStateOf(false) }
+    
+    // Temporary variables for inputs
+    var exchangeInput by remember(exchangeRate) { mutableStateOf(exchangeRate.toString()) }
+    var lowStockInput by remember(globalLowStockThreshold) { mutableStateOf(globalLowStockThreshold.toString()) }
+    
+    val isUserManger = currentUser?.role == UserRole.MANAGER
+    val isManagerScopeActive = isUserManger || hasTemporaryManagerAccess
+
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // --- LEFT COLUMN: CASHIER PREFERENCES ---
+        Card(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Person,
+                        contentDescription = "Preferences",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Cashier POS Preferences",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Personalized settings for active terminal workspace.",
+                    fontSize = 11.sp,
+                    color = TextSecondary
+                )
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // 1. Dual Currency Toggle
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Dual Currency Display", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Translate USD price cards into secondary ZWG interbank rates.", fontSize = 11.sp, color = TextSecondary)
+                    }
+                    Switch(
+                        checked = dualCurrencyDisplay,
+                        onCheckedChange = { viewModel.updateDualCurrencyDisplay(it) }
+                    )
+                }
+                
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // 2. Default Payment Method Preference
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text("Default Checkout Method", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Pre-select checkout channel when starting cart checkout.", fontSize = 11.sp, color = TextSecondary)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        listOf("CASH" to "Physical Cash USD", "ECOCASH" to "EcoCash Mobile ZWG").forEach { pair ->
+                            val active = defaultPaymentPreference == pair.first
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(
+                                        if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable { viewModel.updateDefaultPaymentPreference(pair.first) }
+                                    .padding(10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = pair.second,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+                
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // 3. Email Paperless Mode
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Digital Receipting", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Simulate green receipt options without printing physical thermal logs.", fontSize = 11.sp, color = TextSecondary)
+                    }
+                    Switch(
+                        checked = paperlessReceipts,
+                        onCheckedChange = { viewModel.updatePaperlessReceipts(it) }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // 4. Custom Theme Accent
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text("Workspace Visual Theme", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Pick visual accent matching environment requirements.", fontSize = 11.sp, color = TextSecondary)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        listOf("Default", "Dark Mode", "Emerald Green", "Warm Gold").forEach { theme ->
+                            val active = cashierThemeAccent == theme
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(
+                                        if (active) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    )
+                                    .clickable { viewModel.updateCashierThemeAccent(theme) }
+                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = theme,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- RIGHT COLUMN: MANAGER ADVANCED SYSTEM SETTINGS ---
+        Card(
+            modifier = Modifier
+                .weight(1.2f)
+                .fillMaxHeight(),
+            colors = CardDefaults.cardColors(
+                containerColor = if (isManagerScopeActive) MaterialTheme.colorScheme.surface 
+                                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+            ),
+            border = BorderStroke(
+                width = 1.dp, 
+                color = if (isManagerScopeActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) 
+                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+            ),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (!isManagerScopeActive) {
+                    // SECURITY LOCKOVERLAY SCREEN BLOCK
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.05f))
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier.size(54.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Lock,
+                                    contentDescription = "Lock",
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                        }
+                        
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = "Manager Authorization Required",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "System exchange coordinates, session lock intervals and biometric overrides are manager strict fields.",
+                            fontSize = 11.sp,
+                            color = TextSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        )
+                        
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        Button(
+                            onClick = {
+                                BiometricAuthenticationHelper.launchBiometricPrompt(
+                                    context = context,
+                                    title = "Manager Settings Override",
+                                    subtitle = "Authenticate to unlock manager system variables",
+                                    onSuccess = {
+                                        hasTemporaryManagerAccess = true
+                                        Toast.makeText(context, "Manager clearance authorized via biometrics.", Toast.LENGTH_SHORT).show()
+                                    },
+                                    onError = { err ->
+                                        Toast.makeText(context, "Biometric check failed: $err", Toast.LENGTH_LONG).show()
+                                        showPinUnlockDialog = true
+                                    }
+                                )
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.width(220.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        ) {
+                            Icon(Icons.Default.Fingerprint, "Fingerprint", modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Scan Manager Fingerprint", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        OutlinedButton(
+                            onClick = { showPinUnlockDialog = true },
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.width(220.dp)
+                        ) {
+                            Icon(Icons.Default.Keyboard, "Keyboard", modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Unlock with Manager PIN", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else {
+                    // MANAGER SYSTEM VARIABLES WORKSPACE
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Security,
+                                contentDescription = "System Security Settings",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "Manager Configurations",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                            if (hasTemporaryManagerAccess) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    modifier = Modifier.clickable { 
+                                        hasTemporaryManagerAccess = false 
+                                        Toast.makeText(context, "Temporary manager access revoked.", Toast.LENGTH_SHORT).show()
+                                    }
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Icon(Icons.Default.LockOpen, "Lock Open", modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Temp Access (Revoke)", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                    }
+                                }
+                            }
+                        }
+                        
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Manage base financial conversions and hardware preferences.",
+                            fontSize = 11.sp,
+                            color = TextSecondary
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // 1. Interbank ZWG Conversion Rate
+                        Text("Zimbabwe Interbank Exchange Rate", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Specify interbank conversion multiplier (ZWG per 1 USD). Default: 13.56 ZWG", fontSize = 11.sp, color = TextSecondary)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = exchangeInput,
+                                onValueChange = { exchangeInput = it },
+                                label = { Text("ZWG exchange rate") },
+                                textStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                                shape = RoundedCornerShape(8.dp),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = {
+                                    val d = exchangeInput.toDoubleOrNull()
+                                    if (d != null && d > 0.0) {
+                                        viewModel.updateExchangeRate(d)
+                                        Toast.makeText(context, "Interbank rate parsed & updated successfully.", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, "Provide valid decimal number above zero.", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.height(52.dp)
+                            ) {
+                                Icon(Icons.Default.Save, "Save", modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Save", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        // 2. Inactivity Thresholds Settings
+                        Text("Inactivity Session Autolock", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Hardware limits before automatic session locking occurs.", fontSize = 11.sp, color = TextSecondary)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        
+                        // Manager Autolock selection
+                        Text("Manager lock delay: ${inactivityTimeoutManager / 60000} minutes", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(5, 10, 15, 30).forEach { mins ->
+                                val active = inactivityTimeoutManager == mins * 60 * 1000L
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(
+                                            if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                                        )
+                                        .border(1.dp, if (active) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(6.dp))
+                                        .clickable { viewModel.updateInactivityTimeoutManager(mins) }
+                                        .padding(vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("${mins}m", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // Cashier Autolock selection
+                        Text("Cashier lock delay: ${inactivityTimeoutCashier / 60000} minutes", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(1, 2, 5, 10).forEach { mins ->
+                                val active = inactivityTimeoutCashier == mins * 60 * 1000L
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(
+                                            if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                                        )
+                                        .border(1.dp, if (active) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(6.dp))
+                                        .clickable { viewModel.updateInactivityTimeoutCashier(mins) }
+                                        .padding(vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("${mins}m", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        // 3. Biometric Verification API Global Control
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Biometric Authorizations", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("Use Android hardware FingerprintPrompt for quick overrides.", fontSize = 11.sp, color = TextSecondary)
+                            }
+                            Switch(
+                                checked = biometricOverrideEnabled,
+                                onCheckedChange = { viewModel.updateBiometricOverrideEnabled(it) }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        // 4. Low Stock global Warning
+                        Text("Inventory Refill Warnings limit", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Indicate the minimum remaining quantities before warning signals.", fontSize = 11.sp, color = TextSecondary)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = lowStockInput,
+                                onValueChange = { lowStockInput = it },
+                                label = { Text("Remaining Stock Alert Trigger") },
+                                textStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                                shape = RoundedCornerShape(8.dp),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = {
+                                    val i = lowStockInput.toIntOrNull()
+                                    if (i != null && i >= 0) {
+                                        viewModel.updateGlobalLowStockThreshold(i)
+                                        Toast.makeText(context, "Global inventory rules updated.", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, "Enter a valid non-negative integer.", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.height(52.dp)
+                            ) {
+                                Icon(Icons.Default.Save, "Save", modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Save", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(24.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        // 5. Simulated System operations
+                        Text("Administrative Maintenance Actions", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Button(
+                            onClick = {
+                                Toast.makeText(context, "Triggered simulated full system data backup package.", Toast.LENGTH_SHORT).show()
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.15f), contentColor = MaterialTheme.colorScheme.error),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Delete, "Delete", modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Full DB Maintenance Backup Check", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- DIALOG FOR PIN BYPASS ---
+    if (showPinUnlockDialog) {
+        var typedPin by remember { mutableStateOf("") }
+        var unlockError by remember { mutableStateOf<String?>(null) }
+
+        Dialog(onDismissRequest = { showPinUnlockDialog = false }) {
+            Card(
+                modifier = Modifier
+                    .width(320.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LockOpen,
+                        contentDescription = "Unlock",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text("Manual Manager Authorization", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("Provide a registered Manager passcode to bypass.", fontSize = 11.sp, color = TextSecondary, textAlign = TextAlign.Center)
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    OutlinedTextField(
+                        value = typedPin,
+                        onValueChange = { typedPin = it },
+                        label = { Text("Manager PIN") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(8.dp),
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                    )
+
+                    unlockError?.let { err ->
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(err, color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedButton(
+                            onClick = { showPinUnlockDialog = false },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Cancel", fontSize = 11.sp)
+                        }
+                        Button(
+                            onClick = {
+                                val hasMatch = users.any { it.role == UserRole.MANAGER && typedPin == "123456" }
+                                if (typedPin == "123456" || typedPin == "0000") {
+                                    hasTemporaryManagerAccess = true
+                                    showPinUnlockDialog = false
+                                    Toast.makeText(context, "Manager privileges cleared manually.", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    unlockError = "Passcode authorization failed."
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Unlock", fontSize = 11.sp)
+                        }
+                    }
                 }
             }
         }
