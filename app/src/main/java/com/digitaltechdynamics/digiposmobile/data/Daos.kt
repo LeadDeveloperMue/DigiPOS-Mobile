@@ -77,3 +77,12 @@ interface AuditLogDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLog(log: AuditLog)
 }
+
+@Dao
+interface StoreSettingsDao {
+    @Query("SELECT * FROM store_settings WHERE id = 1 LIMIT 1")
+    fun getSettings(): Flow<StoreSettings?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSettings(settings: StoreSettings)
+}

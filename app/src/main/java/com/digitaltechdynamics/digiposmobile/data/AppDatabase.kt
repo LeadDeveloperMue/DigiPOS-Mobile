@@ -14,7 +14,8 @@ import kotlinx.coroutines.launch
         Product::class,
         SalesTransaction::class,
         TransactionItem::class,
-        AuditLog::class
+        AuditLog::class,
+        StoreSettings::class
     ],
     version = 1,
     exportSchema = false
@@ -25,6 +26,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun productDao(): ProductDao
     abstract fun salesTransactionDao(): SalesTransactionDao
     abstract fun auditLogDao(): AuditLogDao
+    abstract fun storeSettingsDao(): StoreSettingsDao
 
     companion object {
         @Volatile

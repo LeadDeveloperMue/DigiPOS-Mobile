@@ -62,3 +62,13 @@ data class AuditLog(
     val userFullName: String,
     val details: String
 )
+
+@Entity(tableName = "store_settings")
+data class StoreSettings(
+    @PrimaryKey val id: Int = 1, // Singleton
+    val storeName: String = "My Store",
+    val logoUri: String? = null,
+    val address: String = "",
+    val contacts: String = "",
+    val vatPercentage: Double = 0.0
+)

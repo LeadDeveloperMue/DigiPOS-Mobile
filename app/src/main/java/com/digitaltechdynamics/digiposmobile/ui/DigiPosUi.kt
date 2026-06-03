@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -1349,161 +1351,255 @@ fun MainDashboardLayout(
     currentUser: User,
     activeScreen: ActiveScreen
 ) {
-    Row(modifier = Modifier.fillMaxSize()) {
-        // Left Column Sidebar navigation rail
-        Card(
-            modifier = Modifier
-                .width(185.dp)
-                .fillMaxHeight(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-            shape = RoundedCornerShape(0.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(vertical = 12.dp)
-            ) {
-                // Store logo/badge
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
-                        .padding(8.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.ShoppingBag, "Bag", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Column {
-                            Text("DigiPOS", fontWeight = FontWeight.Black, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-                            Text("Zimbabwe", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isCompactWidth = maxWidth < 720.dp
+
+        if (isCompactWidth) {
+            Scaffold(
+                topBar = {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        tonalElevation = 4.dp
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "DigiPOS Zimbabwe",
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 15.sp,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    text = "${currentUser.fullName} (${currentUser.role})",
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                )
+                            }
+                            IconButton(onClick = { viewModel.logout() }) {
+                                Icon(
+                                    Icons.Default.PowerSettingsNew,
+                                    contentDescription = "Log Out",
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                },
+                bottomBar = {
+                    NavigationBar(
+                        modifier = Modifier.navigationBarsPadding(),
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        val items = mutableListOf<Triple<ActiveScreen, String, androidx.compose.ui.graphics.vector.ImageVector>>()
+                        items.add(Triple(ActiveScreen.POS, "POS", Icons.Default.PointOfSale))
+                        items.add(Triple(ActiveScreen.INVENTORY, "Inventory", Icons.Default.Inventory))
+                        if (currentUser.role == UserRole.MANAGER) {
+                            items.add(Triple(ActiveScreen.REPORTS, "Reports", Icons.AutoMirrored.Filled.TrendingUp))
+                            items.add(Triple(ActiveScreen.AUDIT_LOGS, "Audits", Icons.AutoMirrored.Filled.ListAlt))
+                        }
+                        items.add(Triple(ActiveScreen.SETTINGS, "Settings", Icons.Default.Settings))
+
+                        items.forEach { item ->
+                            val active = activeScreen == item.first
+                            NavigationBarItem(
+                                selected = active,
+                                onClick = { viewModel.setScreen(item.first) },
+                                icon = {
+                                    Icon(
+                                        imageVector = item.third,
+                                        contentDescription = item.second,
+                                        tint = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                label = { Text(item.second, fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    indicatorColor = MaterialTheme.colorScheme.primary
+                                )
+                            )
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Navigation Items List
-                val sideTabs = listOf(
-                    Triple(ActiveScreen.POS, "Retail POS", Icons.Default.PointOfSale),
-                    Triple(ActiveScreen.INVENTORY, "Inventory", Icons.Default.Inventory),
-                    Triple(ActiveScreen.REPORTS, "Reports", Icons.AutoMirrored.Filled.TrendingUp),
-                    Triple(ActiveScreen.USER_MGMT, "Employees", Icons.Default.GroupAdd),
-                    Triple(ActiveScreen.AUDIT_LOGS, "Audit Logs", Icons.AutoMirrored.Filled.ListAlt),
-                    Triple(ActiveScreen.SETTINGS, "Settings", Icons.Default.Settings)
-                )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) { paddingValues ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues)
+                        .background(MaterialTheme.colorScheme.background)
                 ) {
-                    sideTabs.forEach { tab ->
-                        val active = activeScreen == tab.first
-                        val allowed = when (tab.first) {
-                            ActiveScreen.REPORTS, ActiveScreen.USER_MGMT, ActiveScreen.AUDIT_LOGS -> currentUser.role == UserRole.MANAGER
-                            else -> true
+                    when (activeScreen) {
+                        ActiveScreen.POS -> PosPanel(viewModel = viewModel)
+                        ActiveScreen.INVENTORY -> InventoryPanel(viewModel = viewModel)
+                        ActiveScreen.REPORTS -> ReportsPanel(viewModel = viewModel)
+                        ActiveScreen.USER_MGMT -> UsersPanel(viewModel = viewModel)
+                        ActiveScreen.AUDIT_LOGS -> AuditLogsPanel(viewModel = viewModel)
+                        ActiveScreen.SETTINGS -> SettingsPanel(viewModel = viewModel)
+                    }
+                }
+            }
+        } else {
+            Row(modifier = Modifier.fillMaxSize()) {
+                // Left Column Sidebar navigation rail
+                Card(
+                    modifier = Modifier
+                        .width(185.dp)
+                        .fillMaxHeight(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(0.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(vertical = 12.dp)
+                    ) {
+                        // Store logo/badge
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+                                .padding(8.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.ShoppingBag, "Bag", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Column {
+                                    Text("DigiPOS", fontWeight = FontWeight.Black, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                                    Text("Zimbabwe", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
+                                }
+                            }
                         }
 
-                        if (allowed) {
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Navigation Items List
+                        val sideTabs = listOf(
+                            Triple(ActiveScreen.POS, "Retail POS", Icons.Default.PointOfSale),
+                            Triple(ActiveScreen.INVENTORY, "Inventory", Icons.Default.Inventory),
+                            Triple(ActiveScreen.REPORTS, "Reports", Icons.AutoMirrored.Filled.TrendingUp),
+                            Triple(ActiveScreen.USER_MGMT, "Employees", Icons.Default.GroupAdd),
+                            Triple(ActiveScreen.AUDIT_LOGS, "Audit Logs", Icons.AutoMirrored.Filled.ListAlt),
+                            Triple(ActiveScreen.SETTINGS, "Settings", Icons.Default.Settings)
+                        )
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            sideTabs.forEach { tab ->
+                                val active = activeScreen == tab.first
+                                val allowed = when (tab.first) {
+                                    ActiveScreen.REPORTS, ActiveScreen.USER_MGMT, ActiveScreen.AUDIT_LOGS -> currentUser.role == UserRole.MANAGER
+                                    else -> true
+                                }
+
+                                if (allowed) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 8.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(
+                                                if (active) MaterialTheme.colorScheme.primary
+                                                else Color.Transparent
+                                            )
+                                            .clickable { viewModel.setScreen(tab.first) }
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = tab.third,
+                                            contentDescription = tab.second,
+                                            tint = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            text = tab.second,
+                                            fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
+                                            fontSize = 12.sp,
+                                            color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Operator details & logout drawer footer
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                        ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 8.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(
-                                        if (active) MaterialTheme.colorScheme.primary
-                                        else Color.Transparent
-                                    )
-                                    .clickable { viewModel.setScreen(tab.first) }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = tab.third,
-                                    contentDescription = tab.second,
-                                    tint = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
+                                    imageVector = if (currentUser.role == UserRole.MANAGER) Icons.Default.AdminPanelSettings else Icons.Default.Person,
+                                    contentDescription = "Active operator badge",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
                                 )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = tab.second,
-                                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
-                                    fontSize = 12.sp,
-                                    color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Column {
+                                    Text(
+                                        currentUser.fullName,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        "Code: ${currentUser.employeeCode}",
+                                        fontSize = 9.sp,
+                                        color = TextSecondary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            OutlinedButton(
+                                onClick = { viewModel.logout() },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
+                                contentPadding = PaddingValues(vertical = 4.dp, horizontal = 2.dp)
+                            ) {
+                                Icon(Icons.Default.PowerSettingsNew, "Power logo", modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Log Out", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
 
-                // Operator details & logout drawer footer
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 8.dp))
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Column(
+                // Right Content Page Panel
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.background)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (currentUser.role == UserRole.MANAGER) Icons.Default.AdminPanelSettings else Icons.Default.Person,
-                            contentDescription = "Active operator badge",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Column {
-                            Text(
-                                currentUser.fullName,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                "Code: ${currentUser.employeeCode}",
-                                fontSize = 9.sp,
-                                color = TextSecondary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    OutlinedButton(
-                        onClick = { viewModel.logout() },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
-                        contentPadding = PaddingValues(vertical = 4.dp, horizontal = 2.dp)
-                    ) {
-                        Icon(Icons.Default.PowerSettingsNew, "Power logo", modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Log Out", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    when (activeScreen) {
+                        ActiveScreen.POS -> PosPanel(viewModel = viewModel)
+                        ActiveScreen.INVENTORY -> InventoryPanel(viewModel = viewModel)
+                        ActiveScreen.REPORTS -> ReportsPanel(viewModel = viewModel)
+                        ActiveScreen.USER_MGMT -> UsersPanel(viewModel = viewModel)
+                        ActiveScreen.AUDIT_LOGS -> AuditLogsPanel(viewModel = viewModel)
+                        ActiveScreen.SETTINGS -> SettingsPanel(viewModel = viewModel)
                     }
                 }
-            }
-        }
-
-        // Right Content Page Panel
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.background)
-        ) {
-            when (activeScreen) {
-                ActiveScreen.POS -> PosPanel(viewModel = viewModel)
-                ActiveScreen.INVENTORY -> InventoryPanel(viewModel = viewModel)
-                ActiveScreen.REPORTS -> ReportsPanel(viewModel = viewModel)
-                ActiveScreen.USER_MGMT -> UsersPanel(viewModel = viewModel)
-                ActiveScreen.AUDIT_LOGS -> AuditLogsPanel(viewModel = viewModel)
-                ActiveScreen.SETTINGS -> SettingsPanel(viewModel = viewModel)
             }
         }
     }
@@ -1514,12 +1610,13 @@ fun MainDashboardLayout(
 // ==========================================
 @Composable
 fun PosPanel(viewModel: DigiPosViewModel) {
-    val products by viewModel.allProducts.collectAsStateWithLifecycle()
-    val searchQuery by viewModel.posSearchQuery.collectAsStateWithLifecycle()
-    val categories by viewModel.categories.collectAsStateWithLifecycle()
-    val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
-    val dualCurrencyDisplay by viewModel.dualCurrencyDisplay.collectAsStateWithLifecycle()
-    val exchangeRate by viewModel.exchangeRate.collectAsStateWithLifecycle()
+    val products = viewModel.allProducts.collectAsStateWithLifecycle().value
+    val searchQuery = viewModel.posSearchQuery.collectAsStateWithLifecycle().value
+    val categories = viewModel.categories.collectAsStateWithLifecycle().value
+    val selectedCategory = viewModel.selectedCategory.collectAsStateWithLifecycle().value
+    val dualCurrencyDisplay = viewModel.dualCurrencyDisplay.collectAsStateWithLifecycle().value
+    val exchangeRate = viewModel.exchangeRate.collectAsStateWithLifecycle().value
+    val cart = viewModel.cart.collectAsStateWithLifecycle().value
 
     val filteredProducts = remember(products, searchQuery, selectedCategory) {
         products.filter { prod ->
@@ -1531,205 +1628,168 @@ fun PosPanel(viewModel: DigiPosViewModel) {
         }
     }
 
-    Row(modifier = Modifier.fillMaxSize()) {
-        // Left Column: Catalog (64% Width)
-        Column(
-            modifier = Modifier
-                .weight(1.3f)
-                .fillMaxHeight()
-                .padding(12.dp)
-        ) {
-            // Header bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "POS Terminal Express",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text("Select products or barcode scan below directly to checkout.", fontSize = 11.sp, color = TextSecondary)
-                }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isCompactWidth = maxWidth < 720.dp
 
-                // Total Cashier search field
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { viewModel.setPosQuery(it) },
-                    placeholder = { Text("Search by name / barcode / SKU...", fontSize = 11.sp) },
-                    leadingIcon = { Icon(Icons.Default.Search, "Search", modifier = Modifier.size(18.dp)) },
-                    modifier = Modifier
-                        .width(260.dp)
-                        .height(48.dp)
-                        .testTag("pos_search_input"),
-                    singleLine = true,
-                    shape = RoundedCornerShape(8.dp)
-                )
-            }
+        if (isCompactWidth) {
+            var selectedTab by remember { mutableStateOf(0) }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Categories horizontal slider bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                categories.forEach { cat ->
-                    val chosen = cat == selectedCategory
-                    FilterChip(
-                        selected = chosen,
-                        onClick = { viewModel.setCategoryFilter(cat) },
-                        label = { Text(cat, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                        shape = RoundedCornerShape(20.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Product grid
-            if (filteredProducts.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
+            Column(modifier = Modifier.fillMaxSize()) {
+                TabRow(
+                    selectedTabIndex = selectedTab,
+                    containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.Warning, "Warning logo", tint = TextSecondary, modifier = Modifier.size(32.dp))
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text("No matching product barcode found.", fontSize = 12.sp, color = TextSecondary)
-                    }
-                }
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    items(filteredProducts) { prod ->
-                        val isLowStock = prod.stockQuantity <= prod.lowStockThreshold
-                        val isOut = prod.stockQuantity <= 0
-
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(110.dp)
-                                .clickable(enabled = !isOut) { viewModel.addToCart(prod) },
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isOut) {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                }
-                            ),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = if (isLowStock) MaterialTheme.colorScheme.error.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(8.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = getProductEmoji(prod),
-                                        fontSize = 20.sp,
-                                        modifier = Modifier.padding(end = 4.dp)
-                                    )
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        text = { Text("Browse Catalog", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Active Cart", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                if (cart.isNotEmpty()) {
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "$${"%.2f".format(prod.sellingPrice)}",
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 13.sp,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.weight(1f),
-                                        textAlign = TextAlign.End
-                                    )
-                                }
-
-                                Text(
-                                    text = prod.name,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 11.sp,
-                                    maxLines = 2,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(top = 4.dp)
-                                )
-
-                                Spacer(modifier = Modifier.weight(1f))
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.error,
+                                        shape = CircleShape
+                                    ) {
                                         Text(
-                                            prod.sku,
-                                            fontSize = 8.sp,
-                                            color = TextSecondary,
-                                            fontWeight = FontWeight.Bold
+                                            text = cart.size.toString(),
+                                            color = MaterialTheme.colorScheme.onError,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
-                                        if (dualCurrencyDisplay) {
-                                            Text(
-                                                text = "${"%.2f".format(prod.sellingPrice * exchangeRate)} ZWG",
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = MaterialTheme.colorScheme.secondary
-                                            )
-                                        }
                                     }
-                                    Spacer(modifier = Modifier.width(4.dp))
+                                }
+                            }
+                        }
+                    )
+                }
 
-                                    if (isOut) {
-                                        Text(
-                                            "OUT",
-                                            fontSize = 9.sp,
-                                            color = MaterialTheme.colorScheme.error,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
-                                    } else {
-                                        Text(
-                                            "Qty: ${prod.stockQuantity}",
-                                            fontSize = 9.sp,
-                                            color = if (isLowStock) MaterialTheme.colorScheme.error else TextSecondary,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
+                if (selectedTab == 0) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Products",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = viewModel::setPosQuery,
+                                placeholder = { Text("Search...", fontSize = 10.sp) },
+                                leadingIcon = { Icon(Icons.Default.Search, "Search", modifier = Modifier.size(16.dp)) },
+                                modifier = Modifier
+                                    .width(180.dp)
+                                    .height(46.dp),
+                                singleLine = true,
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                        }
+                    }
+                } else {
+                     CheckoutCartPanel(viewModel = viewModel)
+                }
+            }
+        } else {
+            Row(modifier = Modifier.fillMaxSize()) {
+                // Left Column: Catalog (64% Width)
+                Column(
+                    modifier = Modifier
+                        .weight(1.3f)
+                        .fillMaxHeight()
+                        .padding(12.dp)
+                ) {
+                    // Header bar
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "POS Terminal",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 18.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        // Search field
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = viewModel::setPosQuery,
+                            placeholder = { Text("Search products...", fontSize = 11.sp) },
+                            leadingIcon = { Icon(Icons.Default.Search, "Search", modifier = Modifier.size(18.dp)) },
+                            modifier = Modifier
+                                .width(260.dp)
+                                .height(48.dp),
+                            singleLine = true,
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    if (filteredProducts.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("No products found.", fontSize = 12.sp, color = MaterialTheme.colorScheme.outline)
+                        }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 135.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            items(filteredProducts) { prod ->
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(110.dp)
+                                        .clickable { viewModel.addToCart(prod) },
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(8.dp)
+                                    ) {
+                                        Text(prod.name, fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text("$${"%.2f".format(prod.sellingPrice)}", color = MaterialTheme.colorScheme.primary)
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
-        }
 
-        // Right Column: Cart list view & checkout commands (36% Width)
-        Box(
-            modifier = Modifier
-                .weight(0.7f)
-                .fillMaxHeight()
-                .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)))
-        ) {
-            CheckoutCartPanel(viewModel = viewModel)
+                // Right Column: Cart list view
+                Box(
+                    modifier = Modifier
+                        .weight(0.7f)
+                        .fillMaxHeight()
+                ) {
+                    CheckoutCartPanel(viewModel = viewModel)
+                }
+            }
         }
     }
 }
@@ -1744,6 +1804,8 @@ fun CheckoutCartPanel(viewModel: DigiPosViewModel) {
     val subtotal by viewModel.cartSubtotal.collectAsStateWithLifecycle()
     val total by viewModel.cartTotal.collectAsStateWithLifecycle()
     val showCheckoutDialog by viewModel.showCheckoutDialog.collectAsStateWithLifecycle()
+    val exchangeRate by viewModel.exchangeRate.collectAsStateWithLifecycle()
+    val dualCurrencyDisplay by viewModel.dualCurrencyDisplay.collectAsStateWithLifecycle()
 
     var editingDiscount by remember { mutableStateOf(false) }
     var inputDiscStr by remember { mutableStateOf("") }
@@ -1963,10 +2025,19 @@ fun CheckoutCartPanel(viewModel: DigiPosViewModel) {
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), modifier = Modifier.padding(vertical = 4.dp))
 
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    Text("GRAND TOTAL", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.weight(1f))
-                    Text("$${"%.2f".format(total)}", fontSize = 14.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Text("GRAND TOTAL", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.weight(1f))
+                        Text("$${"%.2f".format(total)}", fontSize = 14.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                    }
+                    if (dualCurrencyDisplay) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                            Text("ALT TOTAL (ZWG)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+                            Spacer(modifier = Modifier.weight(1f))
+                            Text("${"%.2f".format(total * exchangeRate)} ZWG", fontSize = 12.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.secondary)
+                        }
+                    }
                 }
             }
         }
@@ -2001,20 +2072,25 @@ fun CheckoutConfirmationDialog(viewModel: DigiPosViewModel) {
     val paymentMethod by viewModel.paymentMethod.collectAsStateWithLifecycle()
     val cashReceived by viewModel.cashReceived.collectAsStateWithLifecycle()
     val changeDue by viewModel.changeDue.collectAsStateWithLifecycle()
+    val exchangeRate by viewModel.exchangeRate.collectAsStateWithLifecycle()
+    val dualCurrencyDisplay by viewModel.dualCurrencyDisplay.collectAsStateWithLifecycle()
+    val scrollState = rememberScrollState()
 
     Dialog(onDismissRequest = { viewModel.closeCheckout() }) {
         Card(
             modifier = Modifier
                 .width(450.dp)
                 .wrapContentHeight()
-                .padding(12.dp),
+                .padding(12.dp)
+                .imePadding(),
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(8.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
+                    .padding(20.dp)
+                    .verticalScroll(scrollState),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
@@ -2070,6 +2146,20 @@ fun CheckoutConfirmationDialog(viewModel: DigiPosViewModel) {
                     Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("TOTAL AMOUNT", fontSize = 11.sp, color = TextSecondary)
                         Text("$${"%.2f".format(total)} USD", fontSize = 24.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                        if (dualCurrencyDisplay) {
+                            Text(
+                                text = "Equivalent: ${"%.2f".format(total * exchangeRate)} ZWG",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                            Text(
+                                text = "@ rate: 1.00 USD = ${"%.2f".format(exchangeRate)} ZWG",
+                                fontSize = 9.sp,
+                                color = TextSecondary
+                            )
+                        }
                     }
                 }
 
@@ -2122,18 +2212,28 @@ fun CheckoutConfirmationDialog(viewModel: DigiPosViewModel) {
                     ) {
                         Text("Change Due Back", fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         Spacer(modifier = Modifier.weight(1f))
-                        Text(
-                            text = "$${"%.2f".format(changeDue)} USD",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.error
-                        )
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = "$${"%.2f".format(changeDue)} USD",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            if (dualCurrencyDisplay && changeDue > 0) {
+                                Text(
+                                    text = "Converted: ${"%.2f".format(changeDue * exchangeRate)} ZWG",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                        }
                     }
                 } else {
                     // EcoCash integration display message (ZW local)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Auto-compiling EcoCash settlement transfer payload of $${"%.2f".format(total)} matching local currency rates.",
+                        text = "Auto-compiling EcoCash settlement transfer payload of ${if (dualCurrencyDisplay) "${"%.2f".format(total * exchangeRate)} ZWG ($${"%.2f".format(total)} USD)" else "$${"%.2f".format(total)} USD"} matching local currency rates.",
                         fontSize = 11.sp,
                         textAlign = TextAlign.Center,
                         color = TextSecondary,
@@ -2183,6 +2283,8 @@ fun CheckoutConfirmationDialog(viewModel: DigiPosViewModel) {
 @Composable
 fun ReceiptDialog(receipt: ReceiptModel, viewModel: DigiPosViewModel) {
     val context = LocalContext.current
+    val exchangeRate by viewModel.exchangeRate.collectAsStateWithLifecycle()
+    val dualCurrencyDisplay by viewModel.dualCurrencyDisplay.collectAsStateWithLifecycle()
 
     Dialog(onDismissRequest = { viewModel.dismissReceipt() }) {
         Card(
@@ -2259,10 +2361,26 @@ fun ReceiptDialog(receipt: ReceiptModel, viewModel: DigiPosViewModel) {
                             Text("-$${"%.2f".format(receipt.transaction.discount)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
                         }
                     }
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        Text("GRAND TOTAL COMPLETED:", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.weight(1f))
-                        Text("$${"%.2f".format(receipt.transaction.total)} USD", fontSize = 11.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text("GRAND TOTAL COMPLETED:", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.weight(1f))
+                            Text("$${"%.2f".format(receipt.transaction.total)} USD", fontSize = 11.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                        }
+                        if (dualCurrencyDisplay) {
+                            Row(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                                Text("ALT TOTAL (ZWG):", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+                                Spacer(modifier = Modifier.weight(1f))
+                                Text("${"%.2f".format(receipt.transaction.total * exchangeRate)} ZWG", fontSize = 10.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.secondary)
+                            }
+                            Text(
+                                "Exchange Rate: 1.00 USD = ${"%.2f".format(exchangeRate)} ZWG",
+                                fontSize = 8.sp,
+                                color = TextSecondary,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -2473,7 +2591,9 @@ fun InventoryPanel(viewModel: DigiPosViewModel) {
 
                 // Input fields inside Scrollable Panel
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     OutlinedTextField(
@@ -2848,7 +2968,8 @@ fun UsersPanel(viewModel: DigiPosViewModel) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(14.dp),
+                    .padding(14.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Create Employee Account", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
@@ -2908,7 +3029,7 @@ fun UsersPanel(viewModel: DigiPosViewModel) {
                     }
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Button(
                     onClick = {
@@ -3632,3 +3753,4 @@ fun SettingsPanel(viewModel: DigiPosViewModel) {
         }
     }
 }
+

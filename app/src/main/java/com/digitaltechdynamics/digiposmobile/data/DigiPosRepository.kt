@@ -8,6 +8,7 @@ class DigiPosRepository(private val database: AppDatabase) {
     private val productDao = database.productDao()
     private val transactionDao = database.salesTransactionDao()
     private val auditLogDao = database.auditLogDao()
+    private val storeSettingsDao = database.storeSettingsDao()
 
     // --- Users ---
     val allUsers: Flow<List<User>> = userDao.getAllUsers()
@@ -131,6 +132,14 @@ class DigiPosRepository(private val database: AppDatabase) {
     // --- Audit Logs ---
     val allAuditLogs: Flow<List<AuditLog>> = auditLogDao.getAllLogs()
 
+    // --- Store Settings ---
+    val storeSettings: Flow<StoreSettings?> = storeSettingsDao.getSettings()
+
+    suspend fun saveSettings(settings: StoreSettings, operatorCode: String, operatorName: String) {
+        storeSettingsDao.insertSettings(settings)
+        insertAuditLog("SETTINGS_UPDATE", operatorCode, operatorName, "Updated store settings: ${settings.storeName}")
+    }
+    
     suspend fun insertAuditLog(action: String, operatorCode: String, operatorName: String, details: String) {
         auditLogDao.insertLog(
             AuditLog(

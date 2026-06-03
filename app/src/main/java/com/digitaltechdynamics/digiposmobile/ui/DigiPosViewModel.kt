@@ -139,6 +139,17 @@ class DigiPosViewModel(private val repository: DigiPosRepository) : ViewModel() 
     val auditLogs: StateFlow<List<AuditLog>> = repository.allAuditLogs
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val storeSettings: StateFlow<StoreSettings> = repository.storeSettings
+        .map { it ?: StoreSettings() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StoreSettings())
+
+    fun updateStoreSettings(newSettings: StoreSettings) {
+        val user = _currentUser.value
+        viewModelScope.launch {
+            repository.saveSettings(newSettings, user?.employeeCode ?: "SYSTEM", user?.fullName ?: "SYSTEM")
+        }
+    }
+
     // --- Categories ---
     val categories: StateFlow<List<String>> = allProducts
         .map { list -> listOf("All") + list.map { it.category }.distinct().sorted() }
@@ -734,11 +745,16 @@ class DigiPosViewModel(private val repository: DigiPosRepository) : ViewModel() 
             builder.append("  ${item.quantity} x $${"%.2f".format(item.sellingPrice)} = $${"%.2f".format(item.totalPrice)}\n")
         }
         builder.append("-----------------------------\n")
-        builder.append("Subtotal: $${"%.2f".format(receipt.transaction.subtotal)}\n")
+        builder.append("Subtotal: $${"%.2f".format(receipt.transaction.subtotal)} USD\n")
         if (receipt.transaction.discount > 0) {
-            builder.append("Discount: -$${"%.2f".format(receipt.transaction.discount)}\n")
+            builder.append("Discount: -$${"%.2f".format(receipt.transaction.discount)} USD\n")
         }
-        builder.append("TOTAL: $${"%.2f".format(receipt.transaction.total)}\n")
+        builder.append("TOTAL: $${"%.2f".format(receipt.transaction.total)} USD\n")
+        if (_dualCurrencyDisplay.value) {
+            val converted = receipt.transaction.total * _exchangeRate.value
+            builder.append("TOTAL (ZWG): ${"%.2f".format(converted)} ZWG\n")
+            builder.append("Rate: 1.00 USD @ ${"%.2f".format(_exchangeRate.value)} ZWG\n")
+        }
         builder.append("Payment Method: ${receipt.transaction.paymentMethod}\n")
         builder.append("=============================\n")
         builder.append("Thank you for your business!\n")
