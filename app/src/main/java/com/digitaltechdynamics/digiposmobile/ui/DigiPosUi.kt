@@ -1798,7 +1798,7 @@ fun PosPanel(viewModel: DigiPosViewModel) {
 // 6. RETAIL POS CHECKOUT CART PANEL
 // ==========================================
 @Composable
-fun CheckoutCartPanel(viewModel: DigiPosViewModel) {
+    fun CheckoutCartPanel(viewModel: DigiPosViewModel) {
     val cart by viewModel.cart.collectAsStateWithLifecycle()
     val discountAmt by viewModel.cartDiscount.collectAsStateWithLifecycle()
     val subtotal by viewModel.cartSubtotal.collectAsStateWithLifecycle()
@@ -1806,6 +1806,8 @@ fun CheckoutCartPanel(viewModel: DigiPosViewModel) {
     val showCheckoutDialog by viewModel.showCheckoutDialog.collectAsStateWithLifecycle()
     val exchangeRate by viewModel.exchangeRate.collectAsStateWithLifecycle()
     val dualCurrencyDisplay by viewModel.dualCurrencyDisplay.collectAsStateWithLifecycle()
+    val tax by viewModel.cartTax.collectAsStateWithLifecycle()
+    val storeSettings by viewModel.storeSettings.collectAsStateWithLifecycle()
 
     var editingDiscount by remember { mutableStateOf(false) }
     var inputDiscStr by remember { mutableStateOf("") }
@@ -2020,6 +2022,18 @@ fun CheckoutCartPanel(viewModel: DigiPosViewModel) {
                                     .testTag("edit_discount_btn")
                             )
                         }
+                    }
+                }
+
+                if (tax > 0) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("VAT (${storeSettings.vatPercentage}%)", fontSize = 11.sp, color = TextSecondary)
+                        Spacer(modifier = Modifier.weight(1f))
+                        Text("$${"%.2f".format(tax)}", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -2285,6 +2299,7 @@ fun ReceiptDialog(receipt: ReceiptModel, viewModel: DigiPosViewModel) {
     val context = LocalContext.current
     val exchangeRate by viewModel.exchangeRate.collectAsStateWithLifecycle()
     val dualCurrencyDisplay by viewModel.dualCurrencyDisplay.collectAsStateWithLifecycle()
+    val storeSettings by viewModel.storeSettings.collectAsStateWithLifecycle()
 
     Dialog(onDismissRequest = { viewModel.dismissReceipt() }) {
         Card(
@@ -2324,9 +2339,9 @@ fun ReceiptDialog(receipt: ReceiptModel, viewModel: DigiPosViewModel) {
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f))
                         .padding(14.dp)
                 ) {
-                    Text("====== DIGIPOS RETAIL ======", fontWeight = FontWeight.Bold, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                    Text("DigiPOS General Store Ltd", fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                    Text("Harare, Zimbabwe", fontSize = 9.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text("====== ${storeSettings.storeName.uppercase()} ======", fontWeight = FontWeight.Bold, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(storeSettings.address, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(storeSettings.contacts, fontSize = 9.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
 
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -2359,6 +2374,13 @@ fun ReceiptDialog(receipt: ReceiptModel, viewModel: DigiPosViewModel) {
                             Text("Discount Amount:", fontSize = 10.sp, color = MaterialTheme.colorScheme.error)
                             Spacer(modifier = Modifier.weight(1f))
                             Text("-$${"%.2f".format(receipt.transaction.discount)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    if (receipt.transaction.tax > 0) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text("VAT (${storeSettings.vatPercentage}%):", fontSize = 10.sp)
+                            Spacer(modifier = Modifier.weight(1f))
+                            Text("$${"%.2f".format(receipt.transaction.tax)}", fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -3179,6 +3201,7 @@ fun SettingsPanel(viewModel: DigiPosViewModel) {
     val cashierThemeAccent by viewModel.cashierThemeAccent.collectAsStateWithLifecycle()
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val users by viewModel.allUsers.collectAsStateWithLifecycle()
+    val storeSettings by viewModel.storeSettings.collectAsStateWithLifecycle()
 
     var hasTemporaryManagerAccess by remember { mutableStateOf(false) }
     var showPinUnlockDialog by remember { mutableStateOf(false) }
@@ -3186,6 +3209,10 @@ fun SettingsPanel(viewModel: DigiPosViewModel) {
     // Temporary variables for inputs
     var exchangeInput by remember(exchangeRate) { mutableStateOf(exchangeRate.toString()) }
     var lowStockInput by remember(globalLowStockThreshold) { mutableStateOf(globalLowStockThreshold.toString()) }
+    var storeNameInput by remember(storeSettings.storeName) { mutableStateOf(storeSettings.storeName) }
+    var storeAddressInput by remember(storeSettings.address) { mutableStateOf(storeSettings.address) }
+    var storeContactsInput by remember(storeSettings.contacts) { mutableStateOf(storeSettings.contacts) }
+    var storeVatInput by remember(storeSettings.vatPercentage) { mutableStateOf(storeSettings.vatPercentage.toString()) }
     
     val isUserManger = currentUser?.role == UserRole.MANAGER
     val isManagerScopeActive = isUserManger || hasTemporaryManagerAccess
@@ -3500,6 +3527,63 @@ fun SettingsPanel(viewModel: DigiPosViewModel) {
                         Spacer(modifier = Modifier.height(14.dp))
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
                         Spacer(modifier = Modifier.height(14.dp))
+
+                        // 0. Store Metadata
+                        Text("Store Profile Details", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Update receipt identity and tax configurations.", fontSize = 11.sp, color = TextSecondary)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = storeNameInput, onValueChange = { storeNameInput = it },
+                                label = { Text("Store Name") }, singleLine = true,
+                                modifier = Modifier.fillMaxWidth().height(48.dp), textStyle = TextStyle(fontSize = 11.sp)
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = storeAddressInput, onValueChange = { storeAddressInput = it },
+                                    label = { Text("Address") }, singleLine = true,
+                                    modifier = Modifier.weight(1f).height(48.dp), textStyle = TextStyle(fontSize = 11.sp)
+                                )
+                                OutlinedTextField(
+                                    value = storeContactsInput, onValueChange = { storeContactsInput = it },
+                                    label = { Text("Contacts") }, singleLine = true,
+                                    modifier = Modifier.weight(1f).height(48.dp), textStyle = TextStyle(fontSize = 11.sp)
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = storeVatInput, onValueChange = { storeVatInput = it },
+                                    label = { Text("VAT Percentage (%)") }, singleLine = true,
+                                    modifier = Modifier.weight(1f).height(48.dp), textStyle = TextStyle(fontSize = 11.sp),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                                )
+                                Button(
+                                    onClick = {
+                                        val vat = storeVatInput.toDoubleOrNull() ?: 0.0
+                                        if (storeNameInput.isNotBlank()) {
+                                            viewModel.updateStoreSettings(storeSettings.copy(
+                                                storeName = storeNameInput,
+                                                address = storeAddressInput,
+                                                contacts = storeContactsInput,
+                                                vatPercentage = vat
+                                            ))
+                                            Toast.makeText(context, "Store Profile Updated.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.height(48.dp)
+                                ) {
+                                    Icon(Icons.Default.Save, "Save", modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Apply Profile", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(18.dp))
 
                         // 1. Interbank ZWG Conversion Rate
                         Text("Zimbabwe Interbank Exchange Rate", fontWeight = FontWeight.Bold, fontSize = 12.sp)

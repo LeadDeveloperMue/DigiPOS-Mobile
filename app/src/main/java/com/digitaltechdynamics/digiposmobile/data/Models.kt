@@ -36,6 +36,7 @@ data class SalesTransaction(
     val timestamp: Long = System.currentTimeMillis(),
     val subtotal: Double,
     val discount: Double,
+    val tax: Double = 0.0,
     val total: Double,
     val paymentMethod: String, // "CASH", "ECOCASH"
     val cashierName: String,

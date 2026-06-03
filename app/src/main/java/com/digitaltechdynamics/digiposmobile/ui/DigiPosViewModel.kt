@@ -160,8 +160,17 @@ class DigiPosViewModel(private val repository: DigiPosRepository) : ViewModel() 
         items.sumOf { it.product.sellingPrice * it.quantity }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
-    val cartTotal: StateFlow<Double> = combine(cartSubtotal, _cartDiscount) { sub, disc ->
-        (sub - disc).coerceAtLeast(0.0)
+    val cartTax: StateFlow<Double> = combine(cartSubtotal, _cartDiscount, storeSettings) { sub, disc, settings ->
+        val subAfterDisc = (sub - disc).coerceAtLeast(0.0)
+        if (settings.vatPercentage > 0) {
+            subAfterDisc * (settings.vatPercentage / 100.0)
+        } else {
+            0.0
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+
+    val cartTotal: StateFlow<Double> = combine(cartSubtotal, _cartDiscount, cartTax) { sub, disc, tax ->
+        ((sub - disc).coerceAtLeast(0.0) + tax)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     val changeDue: StateFlow<Double> = combine(cartTotal, _cashReceived, _paymentMethod) { total, cashText, payMethod ->
@@ -641,6 +650,7 @@ class DigiPosViewModel(private val repository: DigiPosRepository) : ViewModel() 
         val discount = _cartDiscount.value
         val total = cartTotal.value
         val subtotal = cartSubtotal.value
+        val tax = cartTax.value
         val itemsList = _cart.value
 
         if (itemsList.isEmpty()) return
@@ -657,6 +667,7 @@ class DigiPosViewModel(private val repository: DigiPosRepository) : ViewModel() 
                 id = txId,
                 subtotal = subtotal,
                 discount = discount,
+                tax = tax,
                 total = total,
                 paymentMethod = method,
                 cashierName = user.fullName,
@@ -732,10 +743,12 @@ class DigiPosViewModel(private val repository: DigiPosRepository) : ViewModel() 
     fun getReceiptWhatsAppText(receipt: ReceiptModel): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
         val dateStr = sdf.format(Date(receipt.transaction.timestamp))
+        val settings = storeSettings.value
 
         val builder = java.lang.StringBuilder()
-        builder.append("====== DIGIPOS RECEIPT ======\n")
-        builder.append("Store: DigiPOS General Store\n")
+        builder.append("====== ${settings.storeName.uppercase()} ======\n")
+        builder.append("Address: ${settings.address}\n")
+        builder.append("Contact: ${settings.contacts}\n")
         builder.append("Date: $dateStr\n")
         builder.append("Transaction ID: ${receipt.transaction.id}\n")
         builder.append("Cashier: ${receipt.transaction.cashierName} (${receipt.transaction.cashierCode})\n")
@@ -748,6 +761,9 @@ class DigiPosViewModel(private val repository: DigiPosRepository) : ViewModel() 
         builder.append("Subtotal: $${"%.2f".format(receipt.transaction.subtotal)} USD\n")
         if (receipt.transaction.discount > 0) {
             builder.append("Discount: -$${"%.2f".format(receipt.transaction.discount)} USD\n")
+        }
+        if (receipt.transaction.tax > 0) {
+            builder.append("VAT (${settings.vatPercentage}%): $${"%.2f".format(receipt.transaction.tax)} USD\n")
         }
         builder.append("TOTAL: $${"%.2f".format(receipt.transaction.total)} USD\n")
         if (_dualCurrencyDisplay.value) {
