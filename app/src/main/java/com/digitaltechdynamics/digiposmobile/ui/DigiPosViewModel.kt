@@ -96,9 +96,6 @@ class DigiPosViewModel(private val repository: DigiPosRepository) : ViewModel() 
     private val _cart = MutableStateFlow<List<CartItem>>(emptyList())
     val cart: StateFlow<List<CartItem>> = _cart.asStateFlow()
 
-    private val _uiMessage = MutableSharedFlow<String>()
-    val uiMessage = _uiMessage.asSharedFlow()
-
     private val _posSearchQuery = MutableStateFlow("")
     val posSearchQuery: StateFlow<String> = _posSearchQuery.asStateFlow()
 
@@ -558,18 +555,10 @@ class DigiPosViewModel(private val repository: DigiPosRepository) : ViewModel() 
             val newQty = existing.quantity + 1
             if (newQty <= product.stockQuantity) {
                 currentList[index] = existing.copy(quantity = newQty)
-            } else {
-                viewModelScope.launch {
-                    _uiMessage.emit("Out of Stock: Cannot add more ${product.name}")
-                }
             }
         } else {
             if (product.stockQuantity > 0) {
                 currentList.add(CartItem(product, 1))
-            } else {
-                viewModelScope.launch {
-                    _uiMessage.emit("Out of Stock: ${product.name} is currently unavailable")
-                }
             }
         }
         _cart.value = currentList

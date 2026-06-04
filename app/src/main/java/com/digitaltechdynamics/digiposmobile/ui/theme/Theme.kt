@@ -42,27 +42,9 @@ private val LightColorScheme = lightColorScheme(
 @Composable
 fun MyApplicationTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    themeAccent: String = "Default",
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when (themeAccent) {
-        "Dark Mode" -> DarkColorScheme
-        "Emerald Green" -> lightColorScheme(
-            primary = RealEmeraldGreen,
-            secondary = RealEmeraldSecondary,
-            tertiary = EcoCashBlue,
-            background = Color(0xFFF0FDF4),
-            surface = Color.White
-        )
-        "Warm Gold" -> lightColorScheme(
-            primary = WarmGoldPrimary,
-            secondary = WarmGoldSecondary,
-            tertiary = EcoCashBlue,
-            background = Color(0xFFFFFBEB),
-            surface = Color.White
-        )
-        else -> if (darkTheme) DarkColorScheme else LightColorScheme
-    }
+    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     MaterialTheme(
         colorScheme = colorScheme,

@@ -8,8 +8,6 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import com.digitaltechdynamics.digiposmobile.ui.DigiPosMainApp
 import com.digitaltechdynamics.digiposmobile.ui.DigiPosViewModel
 import com.digitaltechdynamics.digiposmobile.ui.DigiPosViewModelFactory
@@ -28,9 +26,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         
         setContent {
-            val themeAccent by viewModel.cashierThemeAccent.collectAsState()
-            
-            MyApplicationTheme(themeAccent = themeAccent) {
+            MyApplicationTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize()
                 ) {

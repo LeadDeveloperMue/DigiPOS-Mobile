@@ -84,14 +84,6 @@ fun DigiPosMainApp(viewModel: DigiPosViewModel) {
     val latestReceipt by viewModel.latestReceipt.collectAsStateWithLifecycle()
     val isLocked by viewModel.isScreenLocked.collectAsStateWithLifecycle()
     val pendingApproval by viewModel.pendingApprovalRequest.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-
-    // Listen for UI messages (e.g. Out of Stock)
-    LaunchedEffect(Unit) {
-        viewModel.uiMessage.collect { message ->
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-        }
-    }
 
     // 1. Monitor user activity / auto locker
     LaunchedEffect(currentUser, isLocked) {
@@ -174,13 +166,12 @@ fun LoginScreen(viewModel: DigiPosViewModel) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .wrapContentHeight() // Relative height
-                        .heightIn(min = 390.dp)
+                        .height(390.dp)
                 ) {
                     // Left Panel: System status & Brand details
                     Column(
                         modifier = Modifier
-                            .weight(1f) // Fluid weights
+                            .weight(0.9f)
                             .fillMaxHeight()
                             .background(
                                 Brush.verticalGradient(
@@ -321,7 +312,7 @@ fun LoginScreen(viewModel: DigiPosViewModel) {
                     // Right Panel: Employee roster & PIN keypad
                     Row(
                         modifier = Modifier
-                            .weight(1.8f) // Increased fluid weight for entry area
+                            .weight(1.5f)
                             .fillMaxHeight()
                             .padding(20.dp)
                     ) {
@@ -760,8 +751,7 @@ fun SessionLockOverlay(viewModel: DigiPosViewModel, activeUser: User) {
     ) {
         Card(
             modifier = Modifier
-                .widthIn(max = 420.dp) // Responsive width
-                .fillMaxWidth(0.9f) // Relative width on smaller screens
+                .width(420.dp)
                 .wrapContentHeight()
                 .padding(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -1042,8 +1032,7 @@ fun ManagerApprovalDialog(request: ManagerApprovalRequest, viewModel: DigiPosVie
     ) {
         Card(
             modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxWidth(0.95f)
+                .width(520.dp)
                 .wrapContentHeight()
                 .padding(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -1455,10 +1444,10 @@ fun MainDashboardLayout(
             }
         } else {
             Row(modifier = Modifier.fillMaxSize()) {
-                // Left Column Sidebar navigation rail (Fluid 22% width)
+                // Left Column Sidebar navigation rail
                 Card(
                     modifier = Modifier
-                        .weight(0.22f)
+                        .width(185.dp)
                         .fillMaxHeight(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
                     shape = RoundedCornerShape(0.dp)
@@ -1476,15 +1465,12 @@ fun MainDashboardLayout(
                                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
                                 .padding(8.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.ShoppingBag, "Bag", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("DigiPOS", fontWeight = FontWeight.Black, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                                    Text("Zimbabwe", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = TextSecondary, maxLines = 1)
+                                Column {
+                                    Text("DigiPOS", fontWeight = FontWeight.Black, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                                    Text("Zimbabwe", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
                                 }
                             }
                         }
@@ -1713,77 +1699,8 @@ fun PosPanel(viewModel: DigiPosViewModel) {
                                 shape = RoundedCornerShape(8.dp)
                             )
                         }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        if (filteredProducts.isEmpty()) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("No products found.", fontSize = 12.sp, color = MaterialTheme.colorScheme.outline)
-                            }
-                        } else {
-                            LazyVerticalGrid(
-                                columns = GridCells.Adaptive(minSize = 135.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                items(filteredProducts) { prod ->
-                                    val isOutOfStock = prod.stockQuantity <= 0
-                                    Card(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(110.dp)
-                                            .clickable { viewModel.addToCart(prod) },
-                                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = if (isOutOfStock) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f) 
-                                                            else MaterialTheme.colorScheme.surface
-                                        )
-                                    ) {
-                                        Box(modifier = Modifier.fillMaxSize()) {
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .padding(8.dp)
-                                            ) {
-                                                Text(
-                                                    text = getProductEmoji(prod),
-                                                    fontSize = 20.sp,
-                                                    modifier = Modifier.padding(bottom = 4.dp)
-                                                )
-                                                Text(prod.name, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
-                                                Text("$${"%.2f".format(prod.sellingPrice)}", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                            }
-
-                                            if (isOutOfStock) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .background(Color.Black.copy(alpha = 0.05f)),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Text(
-                                                        text = "OUT OF STOCK",
-                                                        color = MaterialTheme.colorScheme.error,
-                                                        fontSize = 10.sp,
-                                                        fontWeight = FontWeight.Black,
-                                                        modifier = Modifier
-                                                            .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(4.dp))
-                                                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
-                }
-else {
+                } else {
                      CheckoutCartPanel(viewModel = viewModel)
                 }
             }
@@ -1806,20 +1723,18 @@ else {
                                 text = "POS Terminal",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 18.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
 
-                        // Search field (Relative width)
+                        // Search field
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = viewModel::setPosQuery,
                             placeholder = { Text("Search products...", fontSize = 11.sp) },
                             leadingIcon = { Icon(Icons.Default.Search, "Search", modifier = Modifier.size(18.dp)) },
                             modifier = Modifier
-                                .weight(1f) // Relative to header title
-                                .padding(start = 12.dp)
+                                .width(260.dp)
                                 .height(48.dp),
                             singleLine = true,
                             shape = RoundedCornerShape(8.dp)
@@ -1845,47 +1760,20 @@ else {
                             modifier = Modifier.weight(1f)
                         ) {
                             items(filteredProducts) { prod ->
-                                val isOutOfStock = prod.stockQuantity <= 0
                                 Card(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(110.dp)
                                         .clickable { viewModel.addToCart(prod) },
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = if (isOutOfStock) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f) 
-                                                        else MaterialTheme.colorScheme.surface
-                                    )
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                                 ) {
-                                    Box(modifier = Modifier.fillMaxSize()) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .padding(8.dp)
-                                        ) {
-                                            Text(getProductEmoji(prod), fontSize = 20.sp)
-                                            Text(prod.name, fontWeight = FontWeight.Bold, maxLines = 1, fontSize = 11.sp)
-                                            Text("$${"%.2f".format(prod.sellingPrice)}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                        }
-
-                                        if (isOutOfStock) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(Color.Black.copy(alpha = 0.05f)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = "OUT OF STOCK",
-                                                    color = MaterialTheme.colorScheme.error,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Black,
-                                                    modifier = Modifier
-                                                        .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(4.dp))
-                                                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                                                )
-                                            }
-                                        }
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(8.dp)
+                                    ) {
+                                        Text(prod.name, fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text("$${"%.2f".format(prod.sellingPrice)}", color = MaterialTheme.colorScheme.primary)
                                     }
                                 }
                             }
@@ -2205,8 +2093,7 @@ fun CheckoutConfirmationDialog(viewModel: DigiPosViewModel) {
     Dialog(onDismissRequest = { viewModel.closeCheckout() }) {
         Card(
             modifier = Modifier
-                .widthIn(max = 480.dp)
-                .fillMaxWidth(0.95f)
+                .width(450.dp)
                 .wrapContentHeight()
                 .padding(12.dp)
                 .imePadding(),
@@ -2417,8 +2304,7 @@ fun ReceiptDialog(receipt: ReceiptModel, viewModel: DigiPosViewModel) {
     Dialog(onDismissRequest = { viewModel.dismissReceipt() }) {
         Card(
             modifier = Modifier
-                .widthIn(max = 420.dp)
-                .fillMaxWidth(0.9f)
+                .width(420.dp)
                 .wrapContentHeight()
                 .padding(12.dp),
             shape = RoundedCornerShape(12.dp)
