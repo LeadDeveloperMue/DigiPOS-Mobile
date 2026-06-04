@@ -1699,8 +1699,51 @@ fun PosPanel(viewModel: DigiPosViewModel) {
                                 shape = RoundedCornerShape(8.dp)
                             )
                         }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        if (filteredProducts.isEmpty()) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("No products found.", fontSize = 12.sp, color = MaterialTheme.colorScheme.outline)
+                            }
+                        } else {
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = 135.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                items(filteredProducts) { prod ->
+                                    Card(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(110.dp)
+                                            .clickable { viewModel.addToCart(prod) },
+                                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(8.dp)
+                                        ) {
+                                            Text(
+                                                text = getProductEmoji(prod),
+                                                fontSize = 20.sp,
+                                                modifier = Modifier.padding(bottom = 4.dp)
+                                            )
+                                            Text(prod.name, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
+                                            Text("$${"%.2f".format(prod.sellingPrice)}", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-                } else {
+                }
+else {
                      CheckoutCartPanel(viewModel = viewModel)
                 }
             }

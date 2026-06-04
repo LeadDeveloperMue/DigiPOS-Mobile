@@ -4,6 +4,14 @@ import androidx.compose.ui.graphics.Color
 
 val EmeraldPrimary = Color(0xFF005FB0)
 val EmeraldSecondary = Color(0xFF001B3D)
+
+// Additional Theme Accents
+val RealEmeraldGreen = Color(0xFF059669)
+val RealEmeraldSecondary = Color(0xFF064E3B)
+
+val WarmGoldPrimary = Color(0xFFD97706)
+val WarmGoldSecondary = Color(0xFF78350F)
+
 val SlateBackground = Color(0xFF0F172A)
 val SlateSurface = Color(0xFF1E293B)
 val SlateCard = Color(0xFF334155)
